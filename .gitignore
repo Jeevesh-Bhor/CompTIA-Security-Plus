@@ -1,0 +1,9 @@
+# Reference PDFs stay local; they are not part of the website.
+*.pdf
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
