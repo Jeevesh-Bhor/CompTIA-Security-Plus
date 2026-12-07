@@ -6,7 +6,6 @@ An interactive, single-page study site for the **CompTIA Security+ SY0-701** exa
 
 ## What's inside
 
-| | |
 | **Learning path** | 28 lessons, one per exam objective, each ending with a short checkpoint quiz |
 | **Interactive labs** | 63 animated diagrams, simulators and sorters (TLS handshake, Kerberos, firewall rules, SQL injection, hashing, RAID, risk maths and more) |
 | **Flashcards** | 709 cards with Leitner-box spaced repetition, swipe or keyboard grading |
