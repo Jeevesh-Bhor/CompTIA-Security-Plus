@@ -758,7 +758,6 @@ body.authmode #view{padding-bottom:40px}
 .btn.danger.solid{background:var(--bad);color:#fff;border-color:var(--bad)}
 .subform{margin-top:12px;padding:14px;border-radius:14px;background:var(--surface2);border:1px solid var(--line)}
 .acname{font-size:17px}
-.rm *,.rm *::before,.rm *::after{animation:none!important;transition:none!important}
 @media (max-width:760px){
   .authwrap{grid-template-columns:1fr;min-height:0;gap:18px}
   .authhero{text-align:center}.authhero .mark.big{margin:0 auto}.authhero h1{font-size:34px;margin-top:12px}
@@ -893,7 +892,6 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
   .actor b{font-size:9px}
 }
 
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -5202,7 +5200,7 @@ const dOf=o=>DOM[+o.id[0]];
 
 function toast(msg,gold){const t=document.createElement('div');t.className='toast'+(gold?' gold':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),gold?3400:1900);if(gold)confetti(90)}
 function confetti(n=150){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches||pref('motion')==='reduce'||!pref('confetti'))return;
+  if(!pref('confetti'))return;
   const c=document.createElement('canvas');c.className='confetti';document.body.appendChild(c);
   const W=c.width=innerWidth,H=c.height=innerHeight,x=c.getContext('2d'),cols=[...Object.values(DCOL),'#ff7a8a'];
   const P=Array.from({length:n},()=>({x:W/2+(Math.random()-.5)*W*.25,y:H*.32,vx:(Math.random()-.5)*16,vy:-Math.random()*15-5,w:Math.random()*8+4,c:pick(cols),a:Math.random()*6,va:(Math.random()-.5)*.35}));
@@ -5637,7 +5635,7 @@ async function signIn(user,pw,create,name){
   S.owner=AUTH.uid;saveLocal();
   await saveCloud();
   toast(create?`Account created — welcome, ${acctName()}!`:`Welcome back, ${acctName()}`,true);
-  const nx=AUTH_NEXT;AUTH_NEXT=null;const ok=nx&&nx!=='map'&&!['login','signup','reset'].includes(nx.split('/')[0]);go(ok?nx:(S.last&&S.last.h)||'map');
+  AUTH_NEXT=null;go('map');  /* every sign-in lands on the Map, whatever page the user was on before */
 }
 async function logOut(){
   if(AUTH&&cloudReady()){clearTimeout(pushTimer);await syncNow(true);
@@ -5658,10 +5656,9 @@ function syncStatusHTML(){
 }
 
 /* ===================== AUTH PAGES & SETTINGS ===================== */
-const PREF_DEFAULTS={goal:60,cards:20,motion:'system',confetti:true};
+const PREF_DEFAULTS={goal:60,cards:20,confetti:true};
 const pref=k=>(S.prefs&&S.prefs[k]!=null)?S.prefs[k]:PREF_DEFAULTS[k];
-function setPref(k,v){S.prefs=Object.assign({},PREF_DEFAULTS,S.prefs||{},{[k]:v,t:Date.now()});applyPrefs();save()}
-function applyPrefs(){document.documentElement.classList.toggle('rm',pref('motion')==='reduce')}
+function setPref(k,v){S.prefs=Object.assign({},PREF_DEFAULTS,S.prefs||{},{[k]:v,t:Date.now()});save()}
 const getGoal=()=>pref('goal');
 let AUTH_NEXT=null,AUTH_ID='';
 const eyeBtn=id=>`<button type="button" class="eye" data-eye="${id}" aria-label="Show password"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>`;
@@ -5787,7 +5784,6 @@ function settings(){
    </section>
    <section class="setcard"><h3>Appearance</h3>
     <div class="setrow"><div><b>Theme</b><small>Follow your device or pick one</small></div>${seg('theme',[['system','System'],['light','Light'],['dark','Dark']],S.theme||'system')}</div>
-    <div class="setrow"><div><b>Reduce motion</b><small>Turn off animations and transitions</small></div>${sw('motion',pref('motion')==='reduce')}</div>
     <div class="setrow"><div><b>Celebrations</b><small>Confetti for level-ups, badges and goals</small></div>${sw('confetti',pref('confetti'))}</div>
    </section>
    <section class="setcard"><h3>Study</h3>
@@ -5810,7 +5806,7 @@ function settings(){
     if(k==='theme'){S.theme=v==='system'?null:v;applyTheme();save()}else setPref(k,isNaN(+v)?v:+v);
     $$('button',g).forEach(x=>x.classList.toggle('on',x===b))}));
   $$('[data-toggle]').forEach(b=>b.onclick=()=>{const k=b.dataset.toggle,nowOn=!b.classList.contains('on');b.classList.toggle('on',nowOn);b.setAttribute('aria-checked',nowOn);
-    if(k==='motion')setPref('motion',nowOn?'reduce':'system');else setPref(k,nowOn)});
+    setPref(k,nowOn)});
   on('stOut',logOut);
   on('stPwBtn',()=>open1('stPwForm'));on('pwCancel',()=>open1(''));
   on('stMailBtn',()=>open1('stMailForm'));on('mailCancel',()=>open1(''));
@@ -5893,7 +5889,7 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.no
 /* ---------- settings ---------- */
 function applyTheme(){const t=S.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}
 
-applyTheme();applyPrefs();renderMe();
+applyTheme();renderMe();
 (async()=>{
   if(AUTH&&cloudReady()){main.innerHTML='<div class="bootload"><span class="spin"></span>Loading your progress…</div>';await Promise.race([loadCloud(),new Promise(r=>setTimeout(r,5000))]);renderMe()}
   if(AUTH&&!location.hash&&S.last&&S.last.h)history.replaceState(null,'','#'+S.last.h);
