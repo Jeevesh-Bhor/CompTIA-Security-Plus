@@ -6,7 +6,7 @@ An interactive, single-page study site for the **CompTIA Security+ SY0-701** exa
 
 ## What's inside
 
-| | |
+| Feature | What you get |
 |---|---|
 | **Learning path** | 28 lessons, one per exam objective, each ending with a short checkpoint quiz |
 | **Interactive labs** | 63 animated diagrams, simulators and sorters (TLS handshake, Kerberos, firewall rules, SQL injection, hashing, RAID, risk maths and more) |
@@ -29,50 +29,6 @@ It works on desktop and mobile (down to 360 px wide) and has light and dark them
   - **Cloud Firestore** stores one small progress document per user (`progress/{uid}`). The security rules in [`firestore.rules`](firestore.rules) let each user read and write only their own document.
 - **Saving:** progress is saved in the browser and pushed to the account a few seconds after you study, and again when you leave the tab. Signing in on another device reopens where you stopped.
 
-## Run it locally
-
-Open `index.html` in a browser, or serve the folder:
-
-```bash
-python3 -m http.server 8000
-# then visit http://localhost:8000
-```
-
-## Deploy to GitHub Pages
-
-1. **Create a repository** on GitHub (for example `security-plus-quest`).
-   - Public repositories get Pages for free.
-   - Leave "Add a README" unticked, because this folder already has one.
-2. **Push this folder.** The `.gitignore` keeps the reference PDFs out of the repository.
-
-   ```bash
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/security-plus-quest.git
-   git push -u origin main
-   ```
-3. **Turn on Pages.** On GitHub, open the repository's **Settings → Pages**. Under **Build and deployment**, set **Source** to *Deploy from a branch*, then choose **Branch** `main` and folder `/ (root)`, and click **Save**.
-4. After a minute or two, the site is live at `https://<your-username>.github.io/security-plus-quest/`.
-
-## Connect Firebase
-
-Full first-time setup steps are in [`firebase-setup.md`](firebase-setup.md). The project ID and web API key go in the `CLOUD_CONFIG` line near the top of `index.html`. After the site is live:
-
-1. **Authorize the domain.** In the Firebase console, go to **Authentication → Settings → Authorized domains → Add domain** and add `<your-username>.github.io`.
-2. **Restrict the API key** (recommended). In the Google Cloud console, go to **APIs & Services → Credentials** and open the *Browser key*.
-   - Under **Application restrictions**, choose **Websites** and add `https://<your-username>.github.io/*`.
-   - To keep testing locally, also add `http://localhost:8000/*`. Opening the file straight from disk won't work once the key is restricted.
-3. **Test the whole flow** on the live site:
-   - Create an account with a real email address.
-   - Study for a minute.
-   - Confirm a document appears under **Firestore → progress**.
-   - Sign in on your phone and check it continues where you left off.
-   - Try **Forgot password?** (check your spam folder the first time).
-4. **Optional:** if the site is only for you, turn off new sign-ups under **Authentication → Settings → User actions**.
-
-> **Is publishing the API key safe?** Yes. A Firebase *web* API key identifies the project and isn't a secret. Access to data is controlled by the Firestore security rules and the key's referrer restriction. Never commit service-account keys or other private credentials.
-
 ## Privacy
 
 Only the following is stored, all in your own Firebase project:
@@ -84,7 +40,3 @@ There are no analytics, trackers or ads. Users can delete their account and prog
 ## Disclaimer
 
 This is an independent study aid. It is **not affiliated with, endorsed by or sponsored by CompTIA**. CompTIA and Security+ are trademarks of CompTIA, Inc. All lessons, questions and explanations are original study material written to the published SY0-701 exam objectives. They are not real exam questions.
-
-## License
-
-[MIT](LICENSE)
