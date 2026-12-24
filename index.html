@@ -6562,7 +6562,8 @@ function aiInit(){
 applyTheme();renderMe();aiInit();
 (async()=>{
   if(AUTH&&cloudReady()){main.innerHTML='<div class="bootload"><span class="spin"></span>Loading your progress…</div>';await Promise.race([loadCloud(),new Promise(r=>setTimeout(r,5000))]);renderMe()}
-  if(AUTH&&!location.hash&&S.last&&S.last.h)history.replaceState(null,'','#'+S.last.h);
+  /* the site always opens on the Map (signed-out visitors get the sign-in page from route()) */
+  if(AUTH&&location.hash!=='#map')history.replaceState(null,'',location.pathname+location.search+'#map');
   route();
 })();
 </script>
