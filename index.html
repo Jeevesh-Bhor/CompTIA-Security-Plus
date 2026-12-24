@@ -903,7 +903,7 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tlogo{display:grid;place-items:center;width:56px;height:56px;border-radius:17px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 10px 26px -10px var(--brand)}
 .tlogo svg.i{width:30px;height:30px}.tlogo.sm{width:28px;height:28px;border-radius:9px;box-shadow:none;flex:none}.tlogo.sm svg.i{width:16px;height:16px}
 /* shell */
-.tutor{display:grid;grid-template-columns:268px minmax(0,1fr);height:calc(100dvh - 206px);min-height:500px;background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);position:relative;transition:grid-template-columns .22s ease}
+.tutor{--tcol:clamp(660px,58vw,980px);display:grid;grid-template-columns:clamp(236px,19vw,320px) minmax(0,1fr);height:calc(100dvh - 190px);min-height:360px;background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);position:relative;transition:grid-template-columns .22s ease}
 .tutor.collapsed{grid-template-columns:0 minmax(0,1fr)}
 .tside{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--surface2);border-right:1px solid var(--line)}
 .tutor.collapsed .tside{border-right:0}
@@ -938,7 +938,7 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .ttop .tptitle{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}.ttop .sp1{flex:1}
 .tside-open{display:none}.tutor.collapsed .tside-open{display:grid}
 .tscroll{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
-.tmsgs{max-width:800px;margin:0 auto;padding:26px 24px 8px}
+.tmsgs{max-width:var(--tcol);margin:0 auto;padding:26px 24px 8px}
 .tmsg{display:flex;gap:14px;margin:0 0 26px}
 .tmsg.u{justify-content:flex-end;margin-bottom:14px}
 .tuwrap{max-width:min(82%,620px);display:flex;flex-direction:column;align-items:flex-end}
@@ -968,7 +968,7 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tdown{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);background:var(--surface);color:var(--text);box-shadow:var(--shadow);cursor:pointer}.tdown svg.i{width:18px;height:18px}
 /* composer */
 .tdock{padding:0 20px 10px}
-.tcomp{max-width:800px;margin:0 auto}
+.tcomp{max-width:var(--tcol);margin:0 auto}
 .tbox{border:1px solid var(--line2);background:var(--bg);border-radius:24px;padding:12px 10px 8px 16px;box-shadow:0 6px 24px -14px rgba(0,0,0,.35);transition:border-color .15s,box-shadow .15s}
 .tbox:focus-within{border-color:color-mix(in srgb,var(--brand) 70%,var(--line2));box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 14%,transparent)}
 .tbox textarea{display:block;width:100%;border:0;background:transparent;color:var(--text);font:500 15.5px/1.5 var(--font);resize:none;outline:none;padding:2px 6px 2px 0;min-height:26px;max-height:220px}
@@ -984,7 +984,7 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tmodemenu button{position:relative;display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--text);cursor:pointer;padding:8px 34px 8px 10px;border-radius:9px}
 .tmodemenu button:hover{background:var(--surface2)}.tmodemenu b{display:block;font-size:13.5px}.tmodemenu small{color:var(--sub);font-size:12px}
 .tmodemenu .tick{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--brand);opacity:0}.tmodemenu button.on .tick{opacity:1}
-.tfine{max-width:800px;margin:8px auto 0;text-align:center;font-size:11.5px;color:var(--sub)}
+.tfine{max-width:var(--tcol);margin:8px auto 0;text-align:center;font-size:11.5px;color:var(--sub)}
 /* welcome screen: hero + centred composer + starter cards */
 .thero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px}
 .thero h2{margin:18px 0 6px;font-size:clamp(22px,3vw,30px)}.thero p{margin:0 0 6px}
@@ -994,7 +994,7 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tmain.fresh .tscroll{flex:none;overflow:visible}
 .tmain.fresh .tmsgs{padding-top:0}
 .tmain.fresh .tfine{display:none}
-.tstartwrap{max-width:800px;margin:0 auto}
+.tstartwrap{max-width:var(--tcol);margin:0 auto}
 .tmain:not(.fresh) .tstartwrap{display:none}
 .tstarters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .tstarters button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:12px 14px;cursor:pointer;color:var(--text);transition:border-color .15s,transform .15s}
@@ -1015,16 +1015,49 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 #aiPanel .tmsg{gap:10px;margin-bottom:20px}#aiPanel .tav{width:26px;height:26px}#aiPanel .tav svg.i{width:15px;height:15px}
 #aiPanel .tmsg.a .tbody,#aiPanel .tmsg.u .tbody{font-size:14px}#aiPanel .tuwrap{max-width:88%}
 #aiPanel .tdock{padding:0 12px 12px}#aiPanel .tbox{border-radius:20px;padding:10px 8px 6px 14px}#aiPanel .tkeys{display:none}
-/* phones: sidebar becomes a slide-over */
-@media (max-width:760px){
-  .tutor,.tutor.collapsed{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 176px);min-height:420px;border-radius:18px}
-  .tside{position:absolute;inset:0 auto 0 0;width:min(300px,86%);z-index:6;transform:translateX(-102%);transition:transform .22s ease;box-shadow:var(--shadow-lg)}
+/* Ask AI uses the full width of the window; its height is fitted by tutorFit() between header and dock */
+body.tutormode #view{max-width:none;padding:12px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+body.tutormode{overflow:hidden}
+@media (min-width:1600px){.tutor{--tcol:min(1040px,60vw)}.tmsg.a .tbody,.tmsg.u .tbody{font-size:15.5px}}
+/* tablets and small laptops: sidebar slides over the chat instead of taking a column */
+@media (max-width:980px){
+  .tutor,.tutor.collapsed{grid-template-columns:minmax(0,1fr)}
+  .tside{position:absolute;inset:0 auto 0 0;width:min(320px,86%);z-index:6;transform:translateX(-102%);transition:transform .22s ease;box-shadow:var(--shadow-lg);border-right:1px solid var(--line)}
   .tutor.showlist .tside{transform:none}
-  .tutor.showlist .tback{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.35)}
-  .tside-open,.tutor.collapsed .tside-open{display:grid}#tpCollapse{display:none}
-  .tmsgs{padding:18px 14px 6px}.tdock{padding:0 10px 8px}.tkeys{display:none}
-  .tstarters{grid-template-columns:1fr}.tstarters button:nth-child(n+3){display:none}
-  .tuwrap{max-width:88%}.tdown{bottom:130px}
+  .tutor.showlist .tback{display:block;position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4);animation:tfade .2s}
+  .tside-open,.tutor.collapsed .tside-open{display:grid}
+  .tutor{--tcol:min(860px,100%)}
+}
+@keyframes tfade{from{opacity:0}}
+/* phones: edge-to-edge app-style chat */
+@media (max-width:760px){
+  body.tutormode #view{padding:0}
+  .tutor,.tutor.collapsed{border:0;border-radius:0;box-shadow:none;background:var(--bg);min-height:0}
+  .tside{width:min(320px,88%);background:var(--surface)}
+  .tshead{padding-top:max(12px,env(safe-area-inset-top))}
+  .ttop{min-height:50px;padding:4px 6px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line)}
+  .ttop .tptitle{flex:1;text-align:center;font-size:14.5px;padding:0}.ttop .sp1{display:none}
+  .ticon{width:42px;height:42px}
+  .tmsgs{padding:16px 14px 4px}
+  .tmsg{margin-bottom:22px}
+  .tmsg.a{display:block}.tmsg.a .tav{display:none}
+  .tmsg.a .tname{font-size:13px;margin:0 0 6px}
+  .tmsg.a .tname::before{content:"";width:20px;height:20px;border-radius:7px;flex:none;background:linear-gradient(135deg,var(--brand),var(--brand2))}
+  .tmsg.a .tbody,.tmsg.u .tbody{font-size:15.5px}
+  .tuwrap{max-width:86%}
+  .tacts{opacity:1}.tacts button{width:38px;height:38px}
+  .tdock{padding:6px 10px calc(8px + env(safe-area-inset-bottom));background:var(--bg)}
+  .tbox{border-radius:22px;padding:8px 8px 8px 14px}
+  .tbox textarea{font-size:16px;max-height:140px} /* 16px stops iOS zooming into the box */
+  .tboxbar{margin-top:6px}.tkeys{display:none}
+  .tsend{width:40px;height:40px}
+  .tfine{display:none}
+  .thero .tlogo{width:48px;height:48px;border-radius:15px}.thero h2{font-size:22px;margin-top:14px}.thero p{font-size:14px}
+  .tstarters{grid-template-columns:1fr;gap:8px;margin-top:10px}.tstarters button{padding:11px 13px;border-radius:14px}.tstarters button:nth-child(n+3){display:none}
+  .tdown{bottom:96px}
+  .tmodemenu{width:min(290px,calc(100vw - 30px))}
+  .aitbl table{font-size:13px}
+  body.tutormode.tkbd #dock{display:none} /* keyboard open: give the chat the dock's space */
 }
 @media (max-width:640px){#aiPanel{right:0;left:0;bottom:0;width:100%;height:calc(100dvh - 60px);border-radius:20px 20px 0 0}}
 body.authmode #aiPanel,body.inexam #aiPanel{display:none!important}
@@ -5492,6 +5525,7 @@ function route(){
   let [v,arg]=(location.hash.slice(1)||'map').split('/');
   v=({home:'map',learn:'lesson',games:'arcade',cheat:'notes',account:AUTH?'settings':'login'})[v]||v;
   document.body.classList.remove('authmode');
+  document.body.classList.toggle('tutormode',v==='tutor');document.body.classList.remove('tkbd');
   if(cloudReady()&&!AUTH&&!['login','signup','reset'].includes(v)){AUTH_NEXT=location.hash.slice(1)||'map';v='login';history.replaceState(null,'','#login')}
   const hl=v==='game'?'arcade':v==='lesson'?'map':v;
   $$('#dock a').forEach(a=>a.classList.toggle('on',a.dataset.v===hl));
@@ -6414,8 +6448,12 @@ function bindComposer(form){
   const ta=$('textarea',form);
   const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,form.closest('#aiPanel')?120:220)+'px'};
   ta.oninput=grow;
-  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!CHAT.busy)form.requestSubmit()}else if(e.key==='Escape'){if(CHAT.busy)chatStop();else if(form.id==='aiForm')chatOpen(false)}};
+  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touchUI()){e.preventDefault();if(!CHAT.busy)form.requestSubmit()}else if(e.key==='Escape'){if(CHAT.busy)chatStop();else if(form.id==='aiForm')chatOpen(false)}};
   form.onsubmit=e=>{e.preventDefault();if(CHAT.busy){chatStop();return}const t=ta.value;if(!t.trim())return;ta.value='';grow();chatSend(t)};
+  if(form.id==='tpForm'){
+    ta.addEventListener('focus',()=>{if(innerWidth<=760){document.body.classList.add('tkbd');setTimeout(tutorFit,60);setTimeout(tutorFit,350)}});
+    ta.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==ta){document.body.classList.remove('tkbd');tutorFit()}},180));
+  }
   const mb=$('.tmodebtn',form),menu=$('.tmodemenu',form);
   if(mb){
     const paint=()=>{const cur=MODES_UI.find(x=>x[0]===CHAT.mode)||MODES_UI[0];$('span',mb).textContent=cur[1];mb.classList.toggle('set',CHAT.mode!=='auto');$$('[data-mode]',menu).forEach(b=>b.classList.toggle('on',b.dataset.mode===CHAT.mode))};
@@ -6425,6 +6463,22 @@ function bindComposer(form){
     document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.tmodewrap'))menu.hidden=true});
   }
 }
+
+/* ---- sizing: fill the space between the site header and the dock (or the keyboard on phones) ---- */
+function tutorFit(){
+  const t=$('#tutorPage');if(!t)return;
+  const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight;
+  const top=t.getBoundingClientRect().top;
+  const dock=$('#dock'),dockOn=dock&&getComputedStyle(dock).display!=='none';
+  const gap=innerWidth<=760?6:12;
+  const bottom=dockOn?Math.min(vh,dock.getBoundingClientRect().top)-gap:vh-(innerWidth<=760?0:gap);
+  t.style.height=Math.max(260,Math.round(bottom-Math.max(0,top)))+'px';
+  const sc=$('#tpScroll');if(sc&&CHAT.msgs.length&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<160)sc.scrollTop=sc.scrollHeight;
+}
+let tutorFitQ=0;const tutorFitSoon=()=>{cancelAnimationFrame(tutorFitQ);tutorFitQ=requestAnimationFrame(tutorFit)};
+addEventListener('resize',tutorFitSoon);
+if(window.visualViewport){visualViewport.addEventListener('resize',tutorFitSoon);visualViewport.addEventListener('scroll',tutorFitSoon)}
+const touchUI=()=>matchMedia('(pointer:coarse)').matches;
 
 /* ---- Ask AI page (#tutor): Open WebUI / LibreChat-style layout ---- */
 function tutorGroups(list){
@@ -6505,7 +6559,7 @@ function tutor(){
   bindComposer($('#tpForm'));
   const key=e=>{if(e.ctrlKey&&e.shiftKey&&(e.key==='O'||e.key==='o')){e.preventDefault();chatNew()}else if(e.key==='Escape'&&CHAT.busy)chatStop()};
   document.addEventListener('keydown',key);cleanup=()=>document.removeEventListener('keydown',key);
-  chatRender(true);tutorList();
+  chatRender(true);tutorList();tutorFit();setTimeout(tutorFit,120);setTimeout(tutorFit,760); // again after the page-enter animation
   const reopen=localStorage.getItem(LAST_CHAT);
   chatRefreshList().then(()=>{if(!CHAT.id&&!CHAT.msgs.length&&reopen&&(CHAT.list||[]).some(t=>t.id===reopen))chatOpenThread(reopen)});
   if(!narrow())setTimeout(()=>{const t=$('#tpForm textarea');if(t)t.focus({preventScroll:true})},60);

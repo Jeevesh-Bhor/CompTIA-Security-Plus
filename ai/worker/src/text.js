@@ -6,7 +6,10 @@ const STOP = new Set(
     "what which who whom whose how why when where do does did done can could should would will may might must shall " +
     "i you he she we they me my your our their them his her not no yes so than then also into about over under between " +
     "there here more most some any each other such only own same too very just up down out off again further once all both " +
-    "explain tell please give mean means meaning difference vs versus define describe")
+    "explain tell please give mean means meaning difference vs versus define describe " +
+    "one two short shorter long brief briefly quick quickly simple simply detail detailed paragraph paragraphs sentence sentences " +
+    "word words term terms using use like really thing things way example examples summary summarise summarize " +
+    "help understand know learn study about lot more less better again table list point points")
     .split(" ")
 );
 

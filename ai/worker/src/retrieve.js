@@ -8,11 +8,12 @@ const K1 = 1.4, B = 0.75;
 /** BM25 search. Returns [{chunk, score}] best first. Optional filter on objective / chunk type. */
 export function search(query, { k = 5, objective = null, type = null } = {}) {
   const terms = [...new Set(tokenize(query))];
+  const caps = new Set(tokenize((String(query).match(/\b[A-Z][A-Z0-9]{1,7}s?\b/g) || []).join(" ")));
   const scores = new Map();
   for (const t of terms) {
     const post = inv[t];
     if (!post) continue;
-    const idf = Math.log(1 + (N - post.length + 0.5) / (post.length + 0.5));
+    const idf = Math.log(1 + (N - post.length + 0.5) / (post.length + 0.5)) * (caps.has(t) ? 2.5 : 1);
     for (const [i, tf] of post) {
       const s = idf * (tf * (K1 + 1)) / (tf + K1 * (1 - B + B * dl[i] / avgdl));
       scores.set(i, (scores.get(i) || 0) + s);
