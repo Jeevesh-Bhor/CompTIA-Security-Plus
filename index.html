@@ -1006,6 +1006,12 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tscroll::-webkit-scrollbar-track,.tplist::-webkit-scrollbar-track,.tbox textarea::-webkit-scrollbar-track{background:transparent;margin:6px 0}
 .tscroll::-webkit-scrollbar-thumb,.tplist::-webkit-scrollbar-thumb,.tbox textarea::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 .tscroll::-webkit-scrollbar-thumb:hover,.tplist::-webkit-scrollbar-thumb:hover{background:var(--sub);border:2px solid transparent;background-clip:padding-box}
+/* "Ask AI" pill that appears over selected text in lessons and the cheat sheet */
+.selask{position:fixed;z-index:70;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 13px 7px 10px;font:700 13px var(--font);color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 10px 24px -8px var(--brand),0 0 0 1px color-mix(in srgb,#fff 18%,transparent) inset;animation:selin .18s cubic-bezier(.2,.8,.2,1);transition:opacity .18s ease,transform .18s ease;white-space:nowrap}
+.selask.out{opacity:0;transform:translateY(3px) scale(.92);pointer-events:none}
+@keyframes selin{from{opacity:0;transform:translateY(4px) scale(.94)}}
+.selask:hover{filter:brightness(1.08)}.selask svg.i{width:15px;height:15px;stroke:#fff}
+@media (pointer:coarse){.selask{padding:10px 16px 10px 12px;font-size:14px}}
 /* Ask AI uses the full width of the window; its height is fitted by tutorFit() between header and dock */
 body.tutormode #view{max-width:none;padding:12px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
 body.tutormode{overflow:hidden}
@@ -5920,6 +5926,29 @@ function syncNow(){return saveCloud()}
 function scheduleCloudPush(){if(!cloudReady()||!AUTH)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{pushTimer=null;saveCloud()},4000)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AUTH&&pushTimer){clearTimeout(pushTimer);pushTimer=null;saveCloud()}});
 window.addEventListener('online',()=>{if(AUTH)saveCloud()});
+/* Progress made on another device shows up here without a manual refresh: when this tab comes
+   back into view or regains focus, and every minute while it is visible, the account's progress
+   is pulled and merged. If anything changed, the header updates, and pages that only display
+   progress (Map, Review, Notes, Labs, Arcade, the Exam start page) redraw in place. Pages where
+   you are in the middle of something (a lesson, quiz, flashcards, a running exam, the tutor,
+   settings) are left alone; they pick it up the next time you open them. */
+async function refreshFromCloud(force){
+  if(!cloudReady()||!AUTH||!navigator.onLine||syncing||document.visibilityState!=='visible')return;
+  if(!force&&Date.now()-lastPull<15000)return;
+  lastPull=Date.now();
+  try{
+    const remote=await cloudPull();if(!remote||!AUTH)return;
+    const before=JSON.stringify(S);absorb(remote);
+    if(JSON.stringify(S)===before)return;
+    renderMe();
+    const v=(location.hash.slice(1)||'map').split('/')[0];
+    const passive=['map','home','review','notes','cheat','labs','arcade','games'].includes(v)||(v==='exam'&&!(EX&&!EX.done));
+    if(passive&&!document.querySelector('#ovl,#sheet,#pal')){const y=scrollY;route();window.scrollTo({top:y,behavior:'instant'})}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshFromCloud()});
+window.addEventListener('focus',()=>refreshFromCloud());
+setInterval(()=>refreshFromCloud(),60000);
 const PSEUDO=()=>'@'+CLOUD_CONFIG.projectId+'.firebaseapp.com';
 const isPseudo=e=>!!e&&e.endsWith(PSEUDO());
 const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -6559,11 +6588,97 @@ function aiInit(){
   if(ex)ex.insertAdjacentHTML('afterend','<a href="#tutor" data-v="tutor"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>Ask AI</span></a>');
 }
 
+/* ---- "Ask AI" on selected text: select part of a lesson (or the cheat sheet) and ask about exactly that ---- */
+let selBtn=null,selTimer=0;
+function selContext(){
+  const [v,arg]=(location.hash.slice(1)||'map').split('/');
+  if(v==='learn'||v==='lesson'){const o=OBJ[decodeURIComponent(arg||'')]||null;const sec=($('#slide .stitle h2')||{}).textContent||'';return {o,sec}}
+  if(v==='notes'||v==='cheat')return {o:null,sec:'cheat sheet'};
+  return null;
+}
+function selHide(){
+  if(!selBtn)return;
+  const b=selBtn;selBtn=null;b.classList.add('out');
+  setTimeout(()=>b.remove(),200);
+}
+/* Is there a visible character under this screen point? (used to keep the pill off other text) */
+function selOverText(x,y){
+  let node=null,off=0;
+  if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){node=p.offsetNode;off=p.offset}}
+  else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);if(r){node=r.startContainer;off=r.startOffset}}
+  if(!node||node.nodeType!==3)return false;
+  const t=node.textContent,r=document.createRange();
+  for(const o of [off-1,off]){if(o<0||o>=t.length||!t[o].trim())continue;r.setStart(node,o);r.setEnd(node,o+1);const b=r.getBoundingClientRect();if(x>=b.left-1&&x<=b.right+1&&y>=b.top-1&&y<=b.bottom+1)return true}
+  return false;
+}
+/* Pick a spot for the pill: candidates around the selection; reject any that touch a heading,
+   button, tag, field, the selected text, the header or the dock; then prefer the one over the least text. */
+function selPlace(first,last,rects){
+  const bw=selBtn.offsetWidth||100,bh=selBtn.offsetHeight||34,pad=6;
+  const hdr=$('header.top'),dock=$('#dock');
+  const top=(hdr?hdr.getBoundingClientRect().bottom:0)+pad;
+  const dockOn=dock&&getComputedStyle(dock).display!=='none';
+  const bottom=(dockOn?dock.getBoundingClientRect().top:innerHeight)-pad;
+  const hard=[...rects,...$$('#view h1,#view h2,#view h3,#view h4,#view .stitle,#view .snum,#view button,#view a.btn,#view .btn,#view .tag,#view input,#view select,#view textarea,#view label,#view .lseg,#view .dd,#view .fcard,#view .opt,#view .gl,#view .chip,#view .recall-btn')
+    .filter(e=>e!==selBtn&&e.offsetParent!==null).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.bottom>top&&r.top<bottom)];
+  const hit=(x,y)=>hard.some(r=>x<r.right+4&&x+bw>r.left-4&&y<r.bottom+4&&y+bh>r.top-4);
+  const midY=r=>r.top+(r.height-bh)/2,cx=first.left+Math.min(first.width,320)/2-bw/2;
+  const above=[[cx,first.top-bh-8],[first.left,first.top-bh-8],[last.right-bw,first.top-bh-8],[cx,first.top-bh-24]];
+  const below=[[last.right-bw/2,last.bottom+10],[last.left,last.bottom+10],[cx,last.bottom+10],[last.right-bw/2,last.bottom+26]];
+  const side=[[last.right+10,midY(last)],[first.left-bw-10,midY(first)]];
+  const order=touchUI()?[...below,...side,...above]:[...above,...side,...below]; // phones: stay clear of the system copy menu above
+  const vis=selBtn.style.visibility;selBtn.style.visibility='hidden';   // so text sampling sees the page, not the pill
+  let best=null;
+  order.forEach(([x,y],i)=>{
+    x=Math.round(Math.max(8,Math.min(x,innerWidth-bw-8)));y=Math.round(y);
+    if(y<top||y+bh>bottom||hit(x,y))return;
+    let over=0;for(const fx of [.08,.5,.92])for(const fy of [.2,.8])if(selOverText(x+bw*fx,y+bh*fy))over++;
+    const score=over*10+i;                       // least text first, then the preferred order
+    if(!best||score<best.score)best={x,y,score};
+  });
+  selBtn.style.visibility=vis;
+  if(best)return best;
+  const [x,y]=order[0];return {x:Math.max(8,Math.min(x,innerWidth-bw-8)),y:Math.max(top,Math.min(y,bottom-bh))};
+}
+function selCheck(){
+  if(!aiOn()||!AUTH||document.body.classList.contains('inexam'))return selHide();
+  const ctx=selContext(),sel=getSelection();
+  if(!ctx||!sel||sel.isCollapsed||!sel.rangeCount)return selHide();
+  const text=sel.toString().replace(/\s+/g,' ').trim();
+  if(text.length<2||text.length>1500)return selHide();
+  const range=sel.getRangeAt(0),node=range.commonAncestorContainer,host=node.nodeType===1?node:node.parentElement;
+  /* only study text: not form fields, buttons, or checkpoint questions (they have their own explain button after answering) */
+  if(!host||!host.closest('#view')||host.closest('input,textarea,select,button,.qcard,.lnav,.ltop'))return selHide();
+  const rects=[...range.getClientRects()].filter(r=>r.width||r.height);
+  const first=rects[0]||range.getBoundingClientRect(),last=rects[rects.length-1]||first;
+  if(!selBtn){
+    selBtn=document.createElement('button');selBtn.type='button';selBtn.className='selask';selBtn.innerHTML=ic('spark')+'Ask AI';
+    selBtn.setAttribute('aria-label','Ask the AI tutor about the selected text');
+    selBtn.addEventListener('mousedown',e=>e.preventDefault()); // keep the selection while clicking
+    selBtn.addEventListener('click',()=>{
+      const t=selBtn.dataset.t,c=selContext()||{};selHide();try{getSelection().removeAllRanges()}catch(e){}
+      const from=c.o?`objective ${c.o.id} ${c.o.title}${c.sec?`, section "${c.sec}"`:''}`:'my Security+ cheat sheet';
+      chatAsk(`Explain this part of ${from} in simple terms, with an example:\n\n"${t}"`,'',(c.o?c.o.id+' · ':'')+'“'+t.slice(0,48)+(t.length>48?'…':'')+'”');
+    });
+    document.body.appendChild(selBtn);
+  }
+  selBtn.dataset.t=text;
+  const {x,y}=selPlace(first,last,rects.length?rects:[first]);
+  selBtn.style.left=x+'px';selBtn.style.top=y+'px';
+}
+document.addEventListener('selectionchange',()=>{clearTimeout(selTimer);selTimer=setTimeout(selCheck,touchUI()?350:120)});
+let selRaf=0;addEventListener('scroll',()=>{if(selBtn&&!selRaf)selRaf=requestAnimationFrame(()=>{selRaf=0;selCheck()})},{passive:true,capture:true});
+addEventListener('resize',()=>{if(selBtn)selCheck()});
+window.addEventListener('hashchange',selHide);
+
 applyTheme();renderMe();aiInit();
 (async()=>{
   if(AUTH&&cloudReady()){main.innerHTML='<div class="bootload"><span class="spin"></span>Loading your progress…</div>';await Promise.race([loadCloud(),new Promise(r=>setTimeout(r,5000))]);renderMe()}
-  /* the site always opens on the Map (signed-out visitors get the sign-in page from route()) */
-  if(AUTH&&location.hash!=='#map')history.replaceState(null,'',location.pathname+location.search+'#map');
+  /* Reloading keeps the current page; every fresh visit opens on the Map.
+     Signed-out visitors get the sign-in page from route(), and signing in also lands on the Map. */
+  const navType=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type;
+  const isReload=navType==='reload'||navType==='back_forward';
+  if(AUTH&&!isReload&&location.hash!=='#map')history.replaceState(null,'',location.pathname+location.search+'#map');
   route();
 })();
 </script>
