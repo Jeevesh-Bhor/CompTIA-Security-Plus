@@ -11,10 +11,11 @@ An interactive, single-page study site for the **CompTIA Security+ SY0-701** exa
 | **Learning path** | 28 lessons, one per exam objective, each ending with a short checkpoint quiz |
 | **Interactive labs** | 63 animated diagrams, simulators and sorters (TLS handshake, Kerberos, firewall rules, SQL injection, hashing, RAID, risk maths and more) |
 | **Flashcards** | 709 cards with Leitner-box spaced repetition, swipe or keyboard grading |
-| **Practice questions** | 997 multiple-choice questions plus performance-based drills, each with an explanation |
+| **Practice questions** | 1,109 multiple-choice questions, including 112 hard scenario questions plus performance-based drills, each with an explanation |
 | **Exam simulator** | 90-question/90-minute and 30-question/30-minute modes in the official domain mix (12/22/18/28/20%), scored on the 100–900 scale |
 | **Arcade** | Six games: Match Blitz, Sequence Lab, Port Rush, Risk Calculator, Twin Trouble, Firewall Simulator |
 | **Review & notes** | Mistake review, cheat sheet and a searchable glossary |
+| **AI tutor** *(optional)* | A chat assistant that answers from the course notes and explains questions. Runs on a free Cloudflare Worker calling Groq. See [`ai/SETUP.md`](ai/SETUP.md) |
 | **Accounts** | Sign up / sign in, password reset by email, cloud-saved progress, settings, delete account |
 
 Questions are highly randomised. Each exam sitting draws a fresh set with questions you haven't seen first, spreads each domain's share across its objectives, and shuffles the answer options every time.

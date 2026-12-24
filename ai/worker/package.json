@@ -1,0 +1,14 @@
+{
+  "name": "secplus-ai-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:kb": "node ../build-knowledge.mjs",
+    "dev": "wrangler dev",
+    "deploy": "node ../build-knowledge.mjs && wrangler deploy",
+    "test": "node test/worker.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

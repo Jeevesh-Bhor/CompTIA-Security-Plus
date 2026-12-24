@@ -39,6 +39,15 @@ service cloud.firestore {
         && request.resource.data.data is string
         && request.resource.data.data.size() < 500000;
     }
+    // AI tutor chats: one document per conversation, readable/writable only by its owner.
+    match /chats/{uid}/threads/{chatId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['title', 'updated', 'data'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.updated is int
+        && request.resource.data.data is string && request.resource.data.data.size() < 600000;
+    }
     // Everything else is locked.
     match /{document=**} {
       allow read, write: if false;

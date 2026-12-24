@@ -1,0 +1,21 @@
+name = "secplus-ai"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+# Serve at https://secplus-ai.secplus-quest.workers.dev; no per-version preview URLs.
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Your Firebase project (same value as CLOUD_CONFIG.projectId in index.html)
+FIREBASE_PROJECT_ID = "lens-security-plus"
+# Sites allowed to call this Worker (comma separated, no trailing slash, no path).
+# localhost:8000 is for testing with `python3 -m http.server 8000`.
+ALLOWED_ORIGINS = "https://jeevesh-bhor.github.io,http://localhost:8000"
+# Groq model for the tutor (llama-3.3-70b-versatile was retired for free/developer keys on 2026-08-16).
+# openai/gpt-oss-20b is faster with bigger free limits but weaker. Current list: https://console.groq.com/docs/models
+CHAT_MODEL = "openai/gpt-oss-120b"
+# Per-user limits
+CHAT_PER_MIN = "12"
+CHAT_PER_DAY = "200"
+
+# The Groq key is NOT stored here. Set it with:  npx wrangler secret put GROQ_API_KEY
