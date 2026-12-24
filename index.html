@@ -1006,15 +1006,6 @@ body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .tscroll::-webkit-scrollbar-track,.tplist::-webkit-scrollbar-track,.tbox textarea::-webkit-scrollbar-track{background:transparent;margin:6px 0}
 .tscroll::-webkit-scrollbar-thumb,.tplist::-webkit-scrollbar-thumb,.tbox textarea::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 .tscroll::-webkit-scrollbar-thumb:hover,.tplist::-webkit-scrollbar-thumb:hover{background:var(--sub);border:2px solid transparent;background-clip:padding-box}
-/* quick panel (from lessons, questions and flashcards) */
-#aiPanel{position:fixed;right:18px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;width:min(440px,calc(100vw - 24px));height:min(660px,calc(100dvh - 120px));display:none;flex-direction:column;background:var(--surface);border:1px solid var(--line2);border-radius:22px;box-shadow:var(--shadow-lg);overflow:hidden}
-#aiPanel.open{display:flex;animation:rise .25s ease-out}
-.aihead{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line)}
-.aihead b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aihead small{display:block;color:var(--sub);font-size:11.5px}
-#aiPanel .tcol{padding:16px 16px 4px}
-#aiPanel .tmsg{gap:10px;margin-bottom:20px}#aiPanel .tav{width:26px;height:26px}#aiPanel .tav svg.i{width:15px;height:15px}
-#aiPanel .tmsg.a .tbody,#aiPanel .tmsg.u .tbody{font-size:14px}#aiPanel .tuwrap{max-width:88%}
-#aiPanel .tdock{padding:0 12px 12px}#aiPanel .tbox{border-radius:20px;padding:10px 8px 6px 14px}#aiPanel .tkeys{display:none}
 /* Ask AI uses the full width of the window; its height is fitted by tutorFit() between header and dock */
 body.tutormode #view{max-width:none;padding:12px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
 body.tutormode{overflow:hidden}
@@ -1059,8 +1050,6 @@ body.tutormode{overflow:hidden}
   .aitbl table{font-size:13px}
   body.tutormode.tkbd #dock{display:none} /* keyboard open: give the chat the dock's space */
 }
-@media (max-width:640px){#aiPanel{right:0;left:0;bottom:0;width:100%;height:calc(100dvh - 60px);border-radius:20px 20px 0 0}}
-body.authmode #aiPanel,body.inexam #aiPanel{display:none!important}
 </style>
 </head>
 <body>
@@ -6342,9 +6331,8 @@ function tutorStarters(){
   if(out.length<4)out.push({t:'Explain with an example',s:'Compensating controls',q:'Explain a compensating control with a real example.',m:'example'});
   return out.slice(0,4);
 }
-function emptyHTML(compact){
+function emptyHTML(){
   const name=(acctName()||'').split(' ')[0];
-  if(compact)return `<div class="tcol"><div class="tmsg a"><div class="tav">${TUTOR_LOGO}</div><div class="tcontent"><div class="tname">Sec+ Tutor</div><div class="tbody"><p>Hi${name?' '+esc(name):''}! Ask me anything about SY0-701. I answer from the course notes.</p></div></div></div></div>`;
   return `<div class="thero"><div class="tlogo">${TUTOR_LOGO}</div><h2>${name?'Hi '+esc(name)+', what':'What'} shall we study today?</h2><p class="muted">I answer from the Sec+ Quest course notes, then explain them your way.</p></div>`;
 }
 function startersHTML(){CHAT.starters=tutorStarters();return `<div class="tstarters">${CHAT.starters.map((s,i)=>`<button data-start="${i}"><b>${esc(s.t)}</b><span>${esc(s.s)}</span></button>`).join('')}</div>`}
@@ -6355,25 +6343,19 @@ function chatRender(force){
   const page=$('#tutorPage');
   if(page)page.querySelector('.tmain').classList.toggle('fresh',!CHAT.msgs.length&&!CHAT.loading);
   for(const sc of $$('.tscroll')){
-    const compact=sc.id==='aiMsgs',col=sc.querySelector('.tmsgs')||sc;
+    const col=sc.querySelector('.tmsgs')||sc;
     const atBottom=sc.scrollHeight-sc.scrollTop-sc.clientHeight<90;
     if(CHAT.loading){col.innerHTML='<div class="bootload" style="min-height:220px"><span class="spin"></span>Loading chat…</div>';continue}
-    if(!CHAT.msgs.length){col.innerHTML=emptyHTML(compact);
-      const st=page&&page.querySelector('.tstartwrap');if(st&&!compact)st.innerHTML=startersHTML();
+    if(!CHAT.msgs.length){col.innerHTML=emptyHTML();
+      const st=page&&page.querySelector('.tstartwrap');if(st)st.innerHTML=startersHTML();
       continue}
     const html=CHAT.msgs.map((m,k)=>msgHTML(m,k,k===CHAT.msgs.length-1)).join('');
-    col.innerHTML=compact?'<div class="tcol">'+html+'</div>':html;
+    col.innerHTML=html;
     if(force||atBottom)sc.scrollTop=sc.scrollHeight;
   }
   tutorDownBtn();
 }
 function tutorDownBtn(){const sc=$('#tpScroll'),b=$('#tpDown');if(!sc||!b)return;b.hidden=!CHAT.msgs.length||sc.scrollHeight-sc.scrollTop-sc.clientHeight<140}
-function chatOpen(open){
-  const p=$('#aiPanel');if(!p)return;
-  if(open&&$('#tutorPage'))return; // already on the full page
-  p.classList.toggle('open',open);
-  if(open){chatEnsureUser();chatRender(true);setTimeout(()=>{const t=$('#aiForm textarea');if(t)t.focus()},50)}
-}
 
 /* ---- sending, streaming, stop, regenerate, edit ---- */
 async function chatRun(mode){
@@ -6412,7 +6394,6 @@ async function chatRun(mode){
 async function chatSend(text,mode){
   chatEnsureUser();
   text=(text||'').trim();if(!text||CHAT.busy||CHAT.loading)return;
-  if(!$('#tutorPage'))chatOpen(true);
   if(!CHAT.id){CHAT.id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);CHAT.title=CHAT.title||text.replace(/\s+/g,' ').slice(0,60)+(text.length>60?'…':'');localStorage.setItem(LAST_CHAT,CHAT.id)}
   CHAT.msgs.push({role:'user',content:text});
   if(mode===undefined)mode=CHAT.mode==='auto'?'':CHAT.mode;
@@ -6422,7 +6403,13 @@ function chatStop(){if(CHAT.ctrl)CHAT.ctrl.abort()}
 function chatRegen(){if(CHAT.busy)return;const last=CHAT.msgs[CHAT.msgs.length-1];if(!last||last.role!=='assistant')return;CHAT.msgs.pop();chatRun(last.mode||'')}
 function chatResend(k,text){if(CHAT.busy)return;text=(text||'').trim();if(!text)return;CHAT.msgs=CHAT.msgs.slice(0,k);CHAT.msgs.push({role:'user',content:text});chatRun(CHAT.mode==='auto'?'':CHAT.mode)}
 /* Contextual "Ask AI" buttons (lessons, questions, flashcards) start a fresh chat in the quick panel. */
-function chatAsk(text,mode,title){chatEnsureUser();if(CHAT.busy)return;CHAT.id=null;CHAT.title=(title||'').slice(0,80);CHAT.msgs=[];chatSend(text,mode||'')}
+async function chatAsk(text,mode,title){
+  chatEnsureUser();
+  if(CHAT.busy){chatStop();for(let i=0;i<40&&CHAT.busy;i++)await new Promise(r=>setTimeout(r,50))}
+  CHAT.id=null;CHAT.title=(title||'').slice(0,80);CHAT.msgs=[];CHAT.editing=-1;
+  CHAT.pendingAsk={text,mode:mode||''};
+  go('tutor'); // tutor() sends the pending question once the page is drawn
+}
 function askAboutQuestion(q,picked){
   const L='ABCDEF';
   chatAsk(`Help me understand this Security+ practice question.\n\nQuestion: ${q.q}\n${q.opts.map((o,k)=>L[k]+') '+o).join('\n')}\n\nThe correct answer is ${q.c.map(k=>L[k]).join(' and ')}.${picked&&picked.length?` I chose ${picked.map(k=>L[k]).join(' and ')}.`:''} Explain why it is right and why each other option is wrong.`,'','Question: '+q.q.slice(0,60)+(q.q.length>60?'…':''));
@@ -6446,9 +6433,9 @@ function composerHTML(id,{modes=true,ph='Message Sec+ Tutor…'}={}){
 }
 function bindComposer(form){
   const ta=$('textarea',form);
-  const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,form.closest('#aiPanel')?120:220)+'px'};
+  const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,220)+'px'};
   ta.oninput=grow;
-  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touchUI()){e.preventDefault();if(!CHAT.busy)form.requestSubmit()}else if(e.key==='Escape'){if(CHAT.busy)chatStop();else if(form.id==='aiForm')chatOpen(false)}};
+  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!touchUI()){e.preventDefault();if(!CHAT.busy)form.requestSubmit()}else if(e.key==='Escape'){if(CHAT.busy)chatStop()}};
   form.onsubmit=e=>{e.preventDefault();if(CHAT.busy){chatStop();return}const t=ta.value;if(!t.trim())return;ta.value='';grow();chatSend(t)};
   if(form.id==='tpForm'){
     ta.addEventListener('focus',()=>{if(innerWidth<=760){document.body.classList.add('tkbd');setTimeout(tutorFit,60);setTimeout(tutorFit,350)}});
@@ -6529,7 +6516,7 @@ function tutorSide(open,mobileOnly){
 }
 function tutor(){
   if(!aiOn()){go('map');return}
-  chatEnsureUser();chatOpen(false);
+  chatEnsureUser();
   const saved=localStorage.getItem('secplus-ai-mode');if(saved&&MODES_UI.some(m=>m[0]===saved))CHAT.mode=saved;
   const collapsed=!narrow()&&localStorage.getItem('secplus-ai-side')==='0';
   const name=acctName()||'You';
@@ -6559,6 +6546,7 @@ function tutor(){
   bindComposer($('#tpForm'));
   const key=e=>{if(e.ctrlKey&&e.shiftKey&&(e.key==='O'||e.key==='o')){e.preventDefault();chatNew()}else if(e.key==='Escape'&&CHAT.busy)chatStop()};
   document.addEventListener('keydown',key);cleanup=()=>document.removeEventListener('keydown',key);
+  if(CHAT.pendingAsk){const a=CHAT.pendingAsk;CHAT.pendingAsk=null;chatSend(a.text,a.mode)}
   chatRender(true);tutorList();tutorFit();setTimeout(tutorFit,120);setTimeout(tutorFit,760); // again after the page-enter animation
   const reopen=localStorage.getItem(LAST_CHAT);
   chatRefreshList().then(()=>{if(!CHAT.id&&!CHAT.msgs.length&&reopen&&(CHAT.list||[]).some(t=>t.id===reopen))chatOpenThread(reopen)});
@@ -6566,18 +6554,9 @@ function tutor(){
 }
 
 function aiInit(){
-  if(!aiOn()||$('#aiPanel'))return;
-  /* dock button */
+  if(!aiOn()||$('#dock a[data-v="tutor"]'))return;
   const ex=$('#dock a[data-v="exam"]');
   if(ex)ex.insertAdjacentHTML('afterend','<a href="#tutor" data-v="tutor"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>Ask AI</span></a>');
-  /* quick panel, opened by the contextual "Ask AI" buttons */
-  document.body.insertAdjacentHTML('beforeend',`<section id="aiPanel" role="dialog" aria-label="Sec+ Tutor"><div class="aihead"><span class="tlogo sm">${TUTOR_LOGO}</span><div style="min-width:0;flex:1"><b class="tptitle">New chat</b><small>Sec+ Tutor · saved to your chats</small></div><button class="ticon" id="aiFull" title="Open in the Ask AI page">${ic('expand')}</button><button class="ticon" id="aiX" aria-label="Close">${ic('x')}</button></div>
-  <div class="tscroll" id="aiMsgs"></div>
-  <div class="tdock">${composerHTML('aiForm',{modes:false,ph:'Ask a follow-up…'})}</div></section>`);
-  $('#aiX').onclick=()=>chatOpen(false);
-  $('#aiFull').onclick=()=>{chatOpen(false);go('tutor')};
-  bindComposer($('#aiForm'));bindChatScroll($('#aiMsgs'));
-  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#tutor'))chatOpen(false)});
 }
 
 applyTheme();renderMe();aiInit();
