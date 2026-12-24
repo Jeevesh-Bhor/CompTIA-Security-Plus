@@ -177,6 +177,7 @@ a.mstat:hover{transform:translateY(-2px)}
 @keyframes pulse{0%{box-shadow:0 6px 0 color-mix(in srgb,var(--c) 70%,#000),0 0 0 0 color-mix(in srgb,var(--c) 50%,transparent)}70%{box-shadow:0 6px 0 color-mix(in srgb,var(--c) 70%,#000),0 0 0 18px transparent}100%{box-shadow:0 6px 0 color-mix(in srgb,var(--c) 70%,#000),0 0 0 0 transparent}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .bubble{position:absolute;left:calc(100% + 16px);top:50%;transform:translateY(-50%);background:var(--surface);color:var(--c);font:800 12px var(--mono);letter-spacing:.08em;padding:5px 10px;border-radius:9px;border:2px solid var(--line);white-space:nowrap;animation:bob 1.6s ease-in-out infinite}
+.bubble.l{left:auto;right:calc(100% + 16px)} /* far-right nodes: label on the left so it stays on screen */
 .bubble::after{content:"";position:absolute;left:-7px;top:50%;width:10px;height:10px;background:var(--surface);border-left:2px solid var(--line);border-bottom:2px solid var(--line);transform:translateY(-50%) rotate(45deg)}
 @keyframes bob{50%{transform:translateY(-50%) translateX(5px)}}
 .nlabel{margin-top:14px;font-size:13px;font-weight:650;color:var(--sub);text-align:center;max-width:170px;line-height:1.35}
@@ -5565,6 +5566,7 @@ function enhance(el){
 }
 
 /* ---------- MAP (home) ---------- */
+const lessonStarted=id=>!S.read[id]&&(((S.lstep||{})[id]||0)>0||(S.lastStep&&S.lastStep.o===id&&S.lastStep.i>0)||!!(S.cpTry||{})[id]);
 const OFF=[0,72,112,72,0,-72,-112,-72];
 function map(){
   const ov=overall(),cur=OBJECTIVES.find(o=>!S.read[o.id])||OBJECTIVES[27];
@@ -5574,7 +5576,7 @@ function map(){
   const due=dueCards(CARDS).length,qv=Object.values(S.qs),acc=qv.length?qv.filter(s=>s.last).length/qv.length:0;
   const best=S.exams.length?Math.max(...S.exams.map(e=>e.scaled)):0,hr=new Date().getHours();
   const node=o=>{const i=OBJECTIVES.indexOf(o),st=objStats(o.id),d=dOf(o),state=S.read[o.id]?'done':o===cur?'cur':'new';
-    return `<div class="nrow" style="--x:${OFF[i%8]}px;--c:${d.color}"><button class="node ${state} ${o===active?'sel':''}" data-o="${o.id}" aria-label="${o.id} ${esc(o.title)}">${ring(Math.max(st.r,0),96,5,state==='new'?d.color:'rgba(255,255,255,.0)')}<span class="nid">${state==='done'?'✓':o.id}</span>${state==='cur'?'<span class="bubble">START</span>':''}</button><div class="nlabel">${o.id} · ${esc(o.title)}</div></div>`};
+    return `<div class="nrow" style="--x:${OFF[i%8]}px;--c:${d.color}"><button class="node ${state} ${o===active?'sel':''}" data-o="${o.id}" aria-label="${o.id} ${esc(o.title)}">${ring(Math.max(st.r,0),96,5,state==='new'?d.color:'rgba(255,255,255,.0)')}<span class="nid">${state==='done'?'✓':o.id}</span>${state==='cur'?`<span class="bubble${OFF[i%8]>=100?' l':''}">${lessonStarted(o.id)?'CONTINUE':'START'}</span>`:''}</button><div class="nlabel">${o.id} · ${esc(o.title)}</div></div>`};
   main.innerHTML=`
   <section class="hero">
     <div class="panel welcome">
@@ -5585,7 +5587,7 @@ function map(){
       <div class="dbars">${DOMAINS.map(d=>`<div class="dbar" data-d="${d.id}" title="${d.name} · ${d.weight}% of exam"><div class="row between"><span>${d.short}</span><span class="mono">${pct(domReady(d.id))}</span></div><div class="bar"><i style="width:${domReady(d.id)*100}%;background:${d.color}"></i></div></div>`).join('')}</div>
     </div>
     <div class="sidestack">
-      <a class="continue" href="#lesson/${cur.id}" style="--c:${dOf(cur).color}"><span class="tag">UP NEXT · ${cur.id}</span><h2>${esc(cur.title)}</h2><span class="go">${S.read[cur.id]?'Review lesson':'Start lesson'} →</span></a>
+      <a class="continue" href="#lesson/${cur.id}" style="--c:${dOf(cur).color}"><span class="tag">UP NEXT · ${cur.id}</span><h2>${esc(cur.title)}</h2><span class="go">${S.read[cur.id]?'Review lesson':lessonStarted(cur.id)?'Continue lesson':'Start lesson'} →</span></a>
       <div class="ministats">
         <a class="mstat" href="#cards"><b>${due}</b><span>cards due</span></a>
         <a class="mstat" href="#review"><b>${pct(acc)}</b><span>quiz accuracy</span></a>
@@ -5616,7 +5618,7 @@ function detailHTML(o){
     <div><span>Cards mastered</span><b>${cm}/${cc.length}</b><div class="bar"><i style="width:${cc.length?cm/cc.length*100:0}%;background:${d.color}"></i></div></div>
   </div>
   <div class="dsecs">${L.steps.map(s=>`<span class="chip">${esc(s.title)}</span>`).join('')}${L.traps.length?`<span class="chip">${L.traps.length} traps</span>`:''}${labsIn(o).length?`<span class="chip">${labsIn(o).length} interactive labs</span>`:''}</div>
-  <div class="dact"><a class="btn pri" href="#lesson/${o.id}">${S.read[o.id]?'Replay lesson':'Start lesson'} →</a><a class="btn" href="#quiz/${o.id}">Quiz</a><a class="btn" href="#cards/${o.id}">Cards</a></div></div>`;
+  <div class="dact"><a class="btn pri" href="#lesson/${o.id}">${S.read[o.id]?'Replay lesson':lessonStarted(o.id)?'Continue lesson':'Start lesson'} →</a><a class="btn" href="#quiz/${o.id}">Quiz</a><a class="btn" href="#cards/${o.id}">Cards</a></div></div>`;
 }
 function openSheet(html){closeOverlays();const ov=document.createElement('div');ov.className='overlay';ov.id='ovl';const sh=document.createElement('div');sh.className='sheet';sh.id='sheet';sh.innerHTML=html;document.body.append(ov,sh);ov.onclick=closeOverlays;$$('a',sh).forEach(a=>a.addEventListener('click',closeOverlays))}
 function closeOverlays(){['ovl','sheet','pal'].forEach(id=>{const e=$('#'+id);if(e)e.remove()});closePop()}
@@ -5627,9 +5629,10 @@ function lesson(id){
   S.lastObj=o.id;
   XP_LOCK=!!S.read[o.id];
   const hasT=L.traps.length>0,total=L.steps.length+(hasT?1:0)+1;
-  let i=(S.lastStep&&S.lastStep.o===o.id&&S.lastStep.i<total-1)?S.lastStep.i:0,dir=1,cp=null,flips=new Set(),built=false;
+  const far=!S.read[o.id]&&S.lstep&&S.lstep[o.id]<total-1?S.lstep[o.id]:0;
+  let i=(S.lastStep&&S.lastStep.o===o.id&&S.lastStep.i<total-1)?S.lastStep.i:far,dir=1,cp=null,flips=new Set(),built=false;
   function draw(){
-    S.lastStep={o:o.id,i,t:Date.now()};saveLocal();scheduleCloudPush();
+    S.lastStep={o:o.id,i,t:Date.now()};S.lstep=S.lstep||{};if(!S.read[o.id]&&i>(S.lstep[o.id]||0))S.lstep[o.id]=i;saveLocal();scheduleCloudPush();
     if(!built){built=true;
       main.innerHTML=`<div class="ltop" style="--c:${d.color}"><a href="#map" class="back">← Map</a><div class="lseg">${Array.from({length:total},(_,k)=>`<button data-k="${k}" aria-label="Step ${k+1}"></button>`).join('')}</div><span class="mono muted" style="font-size:13px" id="lcount"></span></div>
       <div class="lhead"><span class="tag" style="color:${d.color}">${o.id} · ${d.name}</span><h1>${esc(o.title)}</h1></div>
@@ -5858,6 +5861,7 @@ function mergeState(a,b){
   const newer=(x,y)=>x&&(!y||(x.t||0)>(y.t||0));
   if(newer(b.last,a.last))o.last=b.last;
   if(newer(b.lastStep,a.lastStep))o.lastStep=b.lastStep;
+  o.lstep=Object.assign({},a.lstep||{});for(const [k,v] of Object.entries(b.lstep||{}))o.lstep[k]=Math.max(o.lstep[k]||0,v);
   o.updated=Math.max(a.updated||0,b.updated||0);
   return o;
 }
