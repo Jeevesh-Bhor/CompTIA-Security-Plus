@@ -4570,6 +4570,19 @@ QUESTIONS.push(...[
 /* ================= DATA PREP ================= */
 QUESTIONS.forEach((q,i)=>{ q.id='q'+i; q.d=+q.o[0]; if(q.c) q.expl=q.x.replace(/^[A-F](?:,? and [A-F])?[.:]?\s*/,''); });
 const MCQ=QUESTIONS.filter(q=>!q.pbq), PBQ=QUESTIONS.filter(q=>q.pbq);
+/* Question families: rewordings of the same question (same objective, same correct answer and at least
+   40% of their longer words in common) are grouped so the pickers treat them as one question. */
+const FAM={};
+(function(){
+  const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const words=s=>new Set(norm(s).split(' ').filter(w=>w.length>3));
+  const par={},find=x=>par[x]===x?x:(par[x]=find(par[x])),by={};
+  MCQ.forEach(q=>{par[q.id]=q.id;const k=q.o+'|'+norm(q.c.map(i=>q.opts[i]).join('&'));(by[k]=by[k]||[]).push(q)});
+  for(const g of Object.values(by))if(g.length>1){const W=g.map(q=>words(q.q));
+    for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){let inter=0;for(const w of W[i])if(W[j].has(w))inter++;
+      if(inter/((W[i].size+W[j].size-inter)||1)>=.4)par[find(g[i].id)]=find(g[j].id)}}
+  MCQ.forEach(q=>{q.fam=find(q.id);(FAM[q.fam]=FAM[q.fam]||[]).push(q.id)});
+})();
 const OBJ=Object.fromEntries(OBJECTIVES.map(o=>[o.id,o]));
 const CARDS=[];
 for(const o in CARD_SRC) CARD_SRC[o].trim().split('\n').forEach((l,i)=>{const k=l.indexOf(' | ');CARDS.push({id:o+'-'+i,o,d:+o[0],t:l.slice(0,k).trim(),def:l.slice(k+3).trim()})});
@@ -4579,7 +4592,7 @@ const objsOf=d=>OBJECTIVES.filter(o=>+o.id[0]===d);
 /* ================= STATE ================= */
 const KEY='secplus-fieldmanual-v1';
 let S;
-function blank(){return {xp:0,read:{},qs:{},cards:{},streak:{last:null,n:0},best:{},exams:[],hist:[],badges:{},answered:0,reviewed:0,seqSolved:{},riskSolved:0,flags:{}}}
+function blank(){return {xp:0,read:{},qs:{},cards:{},streak:{last:null,n:0},best:{},exams:[],hist:[],shown:{},badges:{},answered:0,reviewed:0,seqSolved:{},riskSolved:0,flags:{}}}
 try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} checkBadges(); renderMe();}
 
@@ -4684,16 +4697,32 @@ function trimExpl(q){let e=q.expl||'';const o=q.c.length===1?q.opts[q.c[0]]:'';i
 /* Each time a question is shown it gets its answer options in a new random order. */
 function qCopy(q){if(!q.opts)return q;const idx=shuffle(q.opts.map((_,i)=>i));return Object.assign({},q,{ord:idx,opts:idx.map(i=>q.opts[i]),c:q.c.map(c=>idx.indexOf(c)).sort((a,b)=>a-b)})}
 /* Pick n questions: least-seen first, spread evenly across the objectives in the pool, otherwise random. */
-function freshPick(pool,n){
-  const seen=q=>Math.min(((S.qs[q.id]||{}).s)||0,3),by={};
-  shuffle(pool).sort((a,b)=>seen(a)-seen(b)).forEach(q=>(by[q.o]=by[q.o]||[]).push(q));
-  const out=[];let keys=Object.keys(by);
-  while(out.length<n&&keys.length){
-    keys=shuffle(keys).sort((a,b)=>seen(by[a][0])-seen(by[b][0]));
-    for(const k of keys){if(out.length>=n)break;out.push(by[k].shift())}
-    keys=keys.filter(k=>by[k].length)}
+/* Pick n questions with as little repetition as possible:
+   - questions never answered come first, in random order; after that, the ones answered longest ago
+     (so the whole bank is cycled through before anything comes back)
+   - a "family" of reworded near-duplicates counts as one question: never two of a family in one quiz,
+     and answering one counts as having seen the others
+   - spread across the objectives in the pool, with random order inside each step.
+   used: optional Set of families already taken (shared across calls that build one exam). */
+/* last time any question of q's family was put in front of the student (answered, or just shown in a quiz
+   that was quit); 0 = never */
+const famLast=q=>{let t=0;const sh=S.shown||{};for(const id of FAM[q.fam]){const r=S.qs[id];if(r&&r.s)t=Math.max(t,r.t||1);if(sh[id])t=Math.max(t,sh[id]*6e4)}return t};
+/* remember that these questions were shown, the moment a quiz, exam or checkpoint starts */
+function markShown(list){S.shown=S.shown||{};const m=Math.floor(Date.now()/6e4);list.forEach(q=>{if(q.id)S.shown[q.id]=m});saveLocal();scheduleCloudPush()}
+const HALF_DAY=432e5;
+function freshPick(pool,n,used=new Set()){
+  /* bucket by half-day so questions seen around the same time are drawn in random order, not strict order */
+  const key=new Map(pool.map(q=>{const t=famLast(q);return [q,t?Math.floor(t/HALF_DAY)+1:0]}));
+  /* freshest first; inside a bucket, deal one per objective per round (random order) to spread topics */
+  const order=shuffle(pool).sort((a,b)=>key.get(a)-key.get(b)),cnt={},rank=new Map();
+  order.forEach(q=>{const c=key.get(q)+'|'+q.o;rank.set(q,cnt[c]=(cnt[c]||0)+1)});
+  order.sort((a,b)=>key.get(a)-key.get(b)||rank.get(a)-rank.get(b));
+  const out=[],taken=new Set();
+  for(const q of order){if(out.length>=n)break;if(!used.has(q.fam)){out.push(q);used.add(q.fam);taken.add(q)}}
+  /* only if the pool has fewer families than n (e.g. "All"), top up with the remaining rewordings */
+  if(out.length<n)for(const q of order){if(out.length>=n)break;if(!taken.has(q)){out.push(q);taken.add(q)}}
   return out}
-function record(q,ok){const s=S.qs[q.id]||{s:0,c:0};s.s++;if(ok)s.c++;s.last=ok;S.qs[q.id]=s;S.answered++}
+function record(q,ok){const s=S.qs[q.id]||{s:0,c:0};s.s++;if(ok)s.c++;s.last=ok;s.t=Date.now();S.qs[q.id]=s;S.answered++}
 
 /* ================= TEST SITTING (practice quiz, mistake review, exam simulator) =================
    While sitting a test the learner only selects answers: no right/wrong until Submit. Previous/Next
@@ -4734,7 +4763,7 @@ function wireSide(onPick){
       const c=$('.qrow.cur',sd);if(c&&(c.offsetTop<rows.scrollTop||c.offsetTop+c.offsetHeight>rows.scrollTop+rows.clientHeight))rows.scrollTop=c.offsetTop-rows.clientHeight/2+c.offsetHeight/2}};
 }
 function sitting(T,{label,quitHref,onQuit,onSubmit,noun='quiz',kind,histLabel}){
-  let tick,ctl=null;document.body.classList.add('inexam');
+  let tick,ctl=null;document.body.classList.add('inexam');markShown(T.list);
   const timed=!!T.end,N=T.list.length;
   main.innerHTML=`<div class="sitwrap"><div class="sitmain">
     <div class="sittop">
@@ -4901,33 +4930,38 @@ function past(id){
 }
 
 /* ================= PRACTICE QUIZ ================= */
-const PACES=[[1,'1 min'],[1.5,'1.5 min'],[2,'2 min']];
+/* Time limit: one minute per question plus 5 minutes (5 → 10 min, 10 → 15 min, 20 → 25 min). */
+const quizMins=n=>n+5;
 function quiz(arg){
-  let doms=new Set(DOMAINS.map(d=>d.id)),obj=arg&&OBJ[arg]?arg:'',filter='all',count=10,pace=S.quizPace||1;
+  let doms=new Set(DOMAINS.map(d=>d.id)),obj=arg&&OBJ[arg]?arg:'',filter='all',count=10,custom=15;
   function pool(){let p=obj?MCQ.filter(q=>q.o===obj):MCQ.filter(q=>doms.has(q.d));
     if(filter==='unseen')p=p.filter(q=>!S.qs[q.id]);if(filter==='missed')p=p.filter(q=>S.qs[q.id]&&!S.qs[q.id].last);return p}
   function setup(){
-    main.innerHTML=`<div class="eyebrow">Practice mode</div><h1>Practice quiz</h1><p class="lede">A timed quiz: pick your answers, move freely between questions, then submit to see your score with a worked explanation for every question. Wrong answers land in Mistake review.</p>
+    main.innerHTML=`<div class="eyebrow">Practice mode</div><h1>Practice quiz</h1><p class="lede">A timed quiz: pick your answers, move freely between questions, then submit to see your score with a worked explanation for every question. You get one minute per question plus five minutes. Wrong answers land in Mistake review.</p>
     <div class="panel" style="margin-top:22px;max-width:820px">
       <h3>Domains</h3><div class="chips" style="margin-top:10px" id="doms">${DOMAINS.map(d=>`<button class="chip ${doms.has(d.id)?'on':''}" data-d="${d.id}"><span class="dot" style="background:${d.color}"></span>${d.id}.0 ${d.short}</button>`).join('')}</div>
       <h3 style="margin-top:18px">…or one objective</h3><select id="obj" style="margin-top:10px;width:100%;max-width:440px"><option value="">Any objective in selected domains</option>${OBJECTIVES.map(o=>`<option value="${o.id}" ${obj===o.id?'selected':''}>${o.id} ${o.title} (${MCQ.filter(q=>q.o===o.id).length})</option>`).join('')}</select>
-      <div class="row" style="margin-top:18px;gap:26px">
-        <div><h3>Questions</h3><div class="seg" style="margin-top:8px" id="cnt">${[5,10,20,0].map(n=>`<button data-n="${n}" class="${count===n?'on':''}">${n||'All'}</button>`).join('')}</div></div>
+      <div class="row" style="margin-top:18px;gap:26px;align-items:flex-start">
+        <div><h3>Questions</h3><div class="seg" style="margin-top:8px" id="cnt">${[[5,'5'],[10,'10'],[20,'20'],[-1,'Custom'],[0,'All']].map(([n,l])=>`<button data-n="${n}" class="${count===n?'on':''}">${l}</button>`).join('')}</div>
+          <div id="custwrap" style="display:none;align-items:center;gap:10px;margin-top:10px"><input type="number" id="cust" min="1" step="1" inputmode="numeric" value="${custom}" style="width:96px" aria-label="Number of questions"><span class="muted" style="font-size:13px" id="custmax"></span></div></div>
         <div><h3>Filter</h3><div class="seg" style="margin-top:8px" id="flt">${[['all','All'],['unseen','Unseen'],['missed','Missed']].map(([k,l])=>`<button data-f="${k}" class="${filter===k?'on':''}">${l}</button>`).join('')}</div></div>
-        <div><h3>Time per question</h3><div class="seg" style="margin-top:8px" id="pace">${PACES.map(([v,l])=>`<button data-p="${v}" class="${pace===v?'on':''}">${l}</button>`).join('')}</div></div>
       </div><hr>
       <div class="row between"><span class="muted" id="avail"></span><button class="btn pri" id="go">Start quiz →</button></div>
     </div>
     ${pastHTML(['quiz','exam','review'])}`;
     wirePast(['quiz','exam','review']);
-    const n=()=>{const p=pool().length;return count?Math.min(count,p):p};
-    const upd=()=>{const p=pool().length,m=Math.ceil(n()*pace);$('#avail').textContent=`${p} questions available${p?` · ${n()} questions, ${m} min time limit`:''}`;$('#go').disabled=!p};upd();
+    const n=()=>{const p=pool().length;return count===-1?Math.min(custom,p):count?Math.min(count,p):p};
+    const upd=()=>{const p=pool().length,k=n(),bad=count===-1&&!(custom>=1);
+      $('#custwrap').style.display=count===-1?'flex':'none';$('#custmax').textContent=`questions (1–${p})`;
+      $('#avail').textContent=!p?'No questions match these settings':bad?`${p} questions available · enter how many you want`:`${p} questions available · ${k} questions, ${quizMins(k)} min time limit`;
+      $('#go').disabled=!p||bad};upd();
     $$('#doms .chip').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;doms.has(d)&&doms.size>1?doms.delete(d):doms.add(d);obj='';$('#obj').value='';b.classList.toggle('on',doms.has(d));upd()});
     $('#obj').onchange=e=>{obj=e.target.value;upd()};
-    $$('#cnt button').forEach(b=>b.onclick=()=>{count=+b.dataset.n;$$('#cnt button').forEach(x=>x.classList.toggle('on',x===b));upd()});
+    $$('#cnt button').forEach(b=>b.onclick=()=>{count=+b.dataset.n;$$('#cnt button').forEach(x=>x.classList.toggle('on',x===b));upd();if(count===-1){$('#cust').focus();$('#cust').select()}});
+    $('#cust').oninput=e=>{custom=Math.floor(+e.target.value);upd()};
+    $('#cust').onkeydown=e=>{if(e.key==='Enter'&&!$('#go').disabled)$('#go').click()};
     $$('#flt button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;$$('#flt button').forEach(x=>x.classList.toggle('on',x===b));upd()});
-    $$('#pace button').forEach(b=>b.onclick=()=>{pace=+b.dataset.p;S.quizPace=pace;saveLocal();$$('#pace button').forEach(x=>x.classList.toggle('on',x===b));upd()});
-    $('#go').onclick=()=>{const p=pool();const list=shuffle(freshPick(p,count||p.length));run(list,'Practice quiz',{mins:Math.ceil(list.length*pace)})};
+    $('#go').onclick=()=>{const p=pool(),k=n();if(!k)return;const list=shuffle(freshPick(p,k));run(list,'Practice quiz',{mins:quizMins(list.length)})};
   }
   setup();
   if(arg==='past')requestAnimationFrame(()=>$('#past').scrollIntoView({block:'start'}));
@@ -4985,15 +5019,17 @@ function exam(arg){
     $('#full').onclick=()=>startExam(90,90);$('#quick').onclick=()=>startExam(30,30);
     wirePast(['exam']);if(arg==='past')requestAnimationFrame(()=>$('#past').scrollIntoView({block:'start'}));
 }
-/* Hard, scenario-style questions (flagged h) get a guaranteed ~20% share of every domain, so each sitting
-   contains some of them; the rest comes from the normal bank. Everything is shuffled afterwards. */
+/* Hard, scenario-style questions (flagged h) get up to a ~20% share of every domain, but only fresh ones:
+   a hard question you have already seen is not forced back while unseen questions remain. */
 const HARD_SHARE=.2;
 function startExam(n,mins){
   const per=DOMAINS.map(d=>Math.round(n*d.weight/100));per[3]+=n-per.reduce((a,b)=>a+b,0);
-  let list=[];
+  let list=[];const used=new Set();
   DOMAINS.forEach((d,k)=>{
-    const hard=freshPick(MCQ.filter(q=>q.d===d.id&&q.h),Math.round(per[k]*HARD_SHARE));
-    list.push(...hard,...freshPick(MCQ.filter(q=>q.d===d.id&&!q.h),per[k]-hard.length));
+    const regular=MCQ.filter(q=>q.d===d.id&&!q.h),unseenLeft=regular.some(q=>!used.has(q.fam)&&!famLast(q));
+    let hard=freshPick(MCQ.filter(q=>q.d===d.id&&q.h),Math.round(per[k]*HARD_SHARE),new Set(used));
+    if(unseenLeft)hard=hard.filter(q=>!famLast(q));hard.forEach(q=>used.add(q.fam));
+    list.push(...hard,...freshPick(regular,per[k]-hard.length,used));
   });
   EX={list:shuffle(list).map(qCopy),ans:{},i:0,start:Date.now(),end:Date.now()+mins*6e4,n,full:n===90,done:false};
   examRun();
@@ -5927,7 +5963,7 @@ function lesson(id){
   /* Checkpoint: 3 untimed questions. Pick answers, move between them freely, then submit;
      results and explanations appear only after submitting. */
   function checkpoint(sl){
-    if(!cp)cp={qs:freshPick(MCQ.filter(q=>q.o===o.id),3).map(qCopy),k:0,ans:{},done:false,cor:0,passed:false,fresh:!S.read[o.id]&&!(S.cpTry&&S.cpTry[o.id])};
+    if(!cp){cp={qs:freshPick(MCQ.filter(q=>q.o===o.id),3).map(qCopy),k:0,ans:{},done:false,cor:0,passed:false,fresh:!S.read[o.id]&&!(S.cpTry&&S.cpTry[o.id])};markShown(cp.qs)}
     if(cp.done)return cpResults(sl,false);
     const n=cp.qs.length,q=cp.qs[cp.k],nb=$('#next');
     sl.innerHTML=`<div class="stitle"><span class="snum">✓</span><h2>Checkpoint · ${cp.k+1} of ${n}</h2></div><p class="muted" style="margin-top:-4px">Pick an answer for each question, then submit. Get 2 of ${n} right to complete this objective.${cp.fresh?'':' <span class="tag" title="You already earned the XP for this checkpoint">No XP on retakes</span>'}</p>
@@ -6141,6 +6177,7 @@ function mergeState(a,b){
   const ek=e=>[e.date,e.n,e.cor,e.scaled,e.full].join('|');o.exams=o.exams||[];const seen=new Set(o.exams.map(ek));
   (b.exams||[]).forEach(e=>{if(!seen.has(ek(e))){o.exams.push(e);seen.add(ek(e))}});o.exams.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
   {const m=new Map();[...(a.hist||[]),...(b.hist||[])].forEach(e=>m.set(e.id,e));o.hist=trimHist([...m.values()].sort((x,y)=>x.ts-y.ts))}
+  o.shown=Object.assign({},a.shown||{});for(const [k,v] of Object.entries(b.shown||{}))o.shown[k]=Math.max(o.shown[k]||0,v);
   ['badges','flags','seqSolved','cpTry'].forEach(k=>o[k]=Object.assign({},b[k]||{},a[k]||{}));
   ['answered','reviewed','riskSolved'].forEach(k=>o[k]=Math.max(a[k]||0,b[k]||0));
   if(b.day&&(!o.day||b.day.d>o.day.d))o.day=b.day;else if(b.day&&o.day&&b.day.d===o.day.d)o.day.xp=Math.max(o.day.xp,b.day.xp);
